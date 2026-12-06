@@ -368,12 +368,13 @@ describe("existing data and edge cases", () => {
       taskId: task.id,
       rule: daily,
       mode: "fixed",
-      startDate: "2026-12-01",
+      // Far ahead, so that setting the series (which uses the real clock) creates nothing yet.
+      startDate: "2036-12-01",
     });
-    // 2026-12-01 17:00 UTC is already the 2nd in Shanghai: the horizon runs from the 2nd.
-    await topUpSeries({ db, bus }, ctx.user.id, id, new Date("2026-12-01T17:00:00Z"));
+    // 2036-12-01 17:00 UTC is already the 2nd in Shanghai: the horizon runs from the 2nd.
+    await topUpSeries({ db, bus }, ctx.user.id, id, new Date("2036-12-01T17:00:00Z"));
     const rows = await live(ctx.user.id, id);
-    expect(rows.at(-1)!.dueDate).toBe(shift("2026-12-02", HORIZON));
+    expect(rows.at(-1)!.dueDate).toBe(shift("2036-12-02", HORIZON));
   });
 
   it("keeps other users' series out of reach", async () => {

@@ -21,7 +21,18 @@ import {
   updateAccountInput,
   updateProviderInput,
   updateSettingsInput,
+  createFxTradeInput,
+  updateFxTradeInput,
+  setFxRateInput,
 } from "../domain";
+import {
+  createFxTrade,
+  deleteFxPosition,
+  deleteFxTrade,
+  getFxBook,
+  setFxRate,
+  updateFxTrade,
+} from "./fx";
 import {
   getAccountHistory,
   getFinanceHistory,
@@ -144,6 +155,29 @@ export const financeRouter = router({
       delete: protectedProcedure
         .input(idInput)
         .mutation(({ ctx, input }) => deleteTransaction(ctx.db, ctx.userId, input.id)),
+    }),
+  }),
+  /** 钞汇 (V4): foreign currency held at banks, from its buy / sell trades. */
+  fx: router({
+    book: protectedProcedure.query(({ ctx }) => getFxBook(ctx.db, ctx.userId)),
+    trades: router({
+      create: protectedProcedure
+        .input(createFxTradeInput)
+        .mutation(({ ctx, input }) => createFxTrade(ctx.db, ctx.userId, input)),
+      update: protectedProcedure
+        .input(updateFxTradeInput)
+        .mutation(({ ctx, input }) => updateFxTrade(ctx.db, ctx.userId, input)),
+      delete: protectedProcedure
+        .input(idInput)
+        .mutation(({ ctx, input }) => deleteFxTrade(ctx.db, ctx.userId, input.id)),
+    }),
+    positions: router({
+      setRate: protectedProcedure
+        .input(setFxRateInput)
+        .mutation(({ ctx, input }) => setFxRate(ctx.db, ctx.userId, input)),
+      delete: protectedProcedure
+        .input(idInput)
+        .mutation(({ ctx, input }) => deleteFxPosition(ctx.db, ctx.userId, input.id)),
     }),
   }),
   snapshots: router({

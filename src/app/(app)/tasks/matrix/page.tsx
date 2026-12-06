@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
-import { MatrixPage } from "@/modules/projects/ui";
+import { MatrixView } from "@/modules/tasks/ui";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("nav.items");
@@ -13,7 +13,7 @@ export default async function Page() {
   const t = await getTranslations("nav.items");
   return (
     <Suspense>
-      <MatrixPage title={t("matrix")} />
+      <MatrixView title={t("matrix")} />
     </Suspense>
   );
 }

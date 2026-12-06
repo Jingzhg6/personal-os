@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createProjectInput,
+  isProjectOverdue,
   progressRatio,
   updateMilestoneInput,
   validateProjectDates,
@@ -33,5 +34,16 @@ describe("project domain", () => {
         patch: { dueDate: null },
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("isProjectOverdue", () => {
+  it("flags open projects past their target date only", () => {
+    const today = "2026-12-06";
+    expect(isProjectOverdue({ targetDate: "2026-12-01", status: "active" }, today)).toBe(true);
+    expect(isProjectOverdue({ targetDate: "2026-12-01", status: "paused" }, today)).toBe(true);
+    expect(isProjectOverdue({ targetDate: "2026-12-01", status: "completed" }, today)).toBe(false);
+    expect(isProjectOverdue({ targetDate: "2026-12-06", status: "active" }, today)).toBe(false);
+    expect(isProjectOverdue({ targetDate: null, status: "active" }, today)).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useAreaLabel } from "@/modules/areas/ui";
 import type { Area } from "@/modules/areas/domain";
+import { openProjectStatuses, type Project } from "@/modules/projects/domain";
 import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/button";
 import { ColorDot } from "@/shared/ui/color";
@@ -113,29 +114,14 @@ export function FilterBar({ state, onChange, areas, tags, hide = {} }: FilterBar
         </FilterMenu>
 
         {!hide.project ? (
-          <FilterMenu
-            label={t("filters.project")}
-            count={(filter.projectIds?.length ?? 0) + (filter.noProject ? 1 : 0)}
-          >
-            {projects.map((project) => (
-              <MenuCheckbox
-                key={project.id}
-                checked={filter.projectIds?.includes(project.id) ?? false}
-                onChange={() =>
-                  setFilter((f) => ({ projectIds: toggle(f.projectIds, project.id) }))
-                }
-              >
-                <ColorDot color={project.color} />
-                <span className="truncate">{project.name}</span>
-              </MenuCheckbox>
-            ))}
-            <MenuCheckbox
-              checked={filter.noProject ?? false}
-              onChange={() => setFilter((f) => ({ noProject: f.noProject ? undefined : true }))}
-            >
-              {t("filters.noProject")}
-            </MenuCheckbox>
-          </FilterMenu>
+          <ProjectFilterMenu
+            projects={projects}
+            selected={filter.projectIds}
+            noProject={filter.noProject ?? false}
+            onToggle={(id) => setFilter((f) => ({ projectIds: toggle(f.projectIds, id) }))}
+            onToggleNone={() => setFilter((f) => ({ noProject: f.noProject ? undefined : true }))}
+            onClear={() => setFilter(() => ({ projectIds: undefined, noProject: undefined }))}
+          />
         ) : null}
 
         {!hide.area ? (
@@ -214,6 +200,101 @@ export function FilterBar({ state, onChange, areas, tags, hide = {} }: FilterBar
   );
 }
 
+/**
+ * Multi-select project filter (V4): the chip names the chosen projects; open projects come first,
+ * finished ones below; a search box narrows long lists. Stored in the URL like every filter.
+ */
+function ProjectFilterMenu({
+  projects,
+  selected,
+  noProject,
+  onToggle,
+  onToggleNone,
+  onClear,
+}: {
+  projects: Project[];
+  selected: string[] | undefined;
+  noProject: boolean;
+  onToggle: (id: string) => void;
+  onToggleNone: () => void;
+  onClear: () => void;
+}) {
+  const t = useTranslations("tasks.filters");
+  const [search, setSearch] = useState("");
+  const chosen = new Set(selected ?? []);
+  const names = [
+    ...projects.filter((project) => chosen.has(project.id)).map((project) => project.name),
+    ...(noProject ? [t("noProject")] : []),
+  ];
+  const summary =
+    names.length === 0
+      ? undefined
+      : t("projectSummary", {
+          names:
+            names.length <= 2
+              ? names.join("、")
+              : t("projectMore", { names: names.slice(0, 2).join("、"), count: names.length }),
+        });
+  const needle = search.trim().toLowerCase();
+  const matching = projects.filter(
+    (project) => !needle || project.name.toLowerCase().includes(needle),
+  );
+  const isOpen = (project: Project) =>
+    (openProjectStatuses as readonly string[]).includes(project.status);
+  const open = matching.filter(isOpen);
+  const closed = matching.filter((project) => !isOpen(project));
+  const row = (project: Project) => (
+    <MenuCheckbox
+      key={project.id}
+      checked={chosen.has(project.id)}
+      onChange={() => onToggle(project.id)}
+    >
+      <ColorDot color={project.color} />
+      <span className="truncate">{project.name}</span>
+    </MenuCheckbox>
+  );
+
+  return (
+    <FilterMenu label={t("project")} count={names.length} summary={summary} testId="filter-project">
+      <p className="px-2 pb-1 text-xs text-muted-foreground">{t("projectHint")}</p>
+      {projects.length > 6 ? (
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t("projectSearch")}
+          aria-label={t("projectSearch")}
+          className="mx-1 mb-1 h-8 rounded-md border border-input bg-surface px-2 text-sm outline-none focus:border-ring"
+        />
+      ) : null}
+      {open.map(row)}
+      {closed.length > 0 ? (
+        <p className="mt-1 border-t border-border px-2 pt-1.5 pb-0.5 text-xs text-muted-foreground">
+          {t("projectsClosed")}
+        </p>
+      ) : null}
+      {closed.map(row)}
+      {needle && matching.length === 0 ? (
+        <p className="px-2 py-1.5 text-sm text-muted-foreground">{t("projectNone")}</p>
+      ) : null}
+      <div className="mt-1 border-t border-border pt-1">
+        <MenuCheckbox checked={noProject} onChange={onToggleNone}>
+          {t("noProject")}
+        </MenuCheckbox>
+        {names.length > 0 ? (
+          <button
+            type="button"
+            onClick={onClear}
+            className="w-full rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground hover:bg-surface-muted hover:text-foreground"
+          >
+            {t("projectsClear")}
+          </button>
+        ) : null}
+      </div>
+    </FilterMenu>
+  );
+}
+
 function FlagMenu({
   flag,
   filter,
@@ -243,10 +324,15 @@ function FlagMenu({
 function FilterMenu({
   label,
   count,
+  summary,
+  testId,
   children,
 }: {
   label: string;
   count: number;
+  /** Replaces the label and count on the chip (e.g. the chosen project names). */
+  summary?: string;
+  testId?: string;
   children: ReactNode;
 }) {
   const t = useTranslations("tasks.filters");
@@ -257,15 +343,22 @@ function FilterMenu({
           type="button"
           {...props}
           aria-label={count > 0 ? t("selected", { label, count }) : label}
+          data-testid={testId}
           className={cn(
-            "inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs transition-colors",
+            "inline-flex h-8 max-w-full items-center gap-1 rounded-full border px-3 text-xs transition-colors",
             count > 0
               ? "border-primary/40 bg-accent font-medium text-accent-foreground"
               : "border-border bg-surface text-muted-foreground hover:text-foreground",
           )}
         >
-          {label}
-          {count > 0 ? <span className="tabular-nums">{count}</span> : null}
+          {summary ? (
+            <span className="max-w-64 truncate">{summary}</span>
+          ) : (
+            <>
+              {label}
+              {count > 0 ? <span className="tabular-nums">{count}</span> : null}
+            </>
+          )}
           <ChevronDown className="size-3" aria-hidden />
         </button>
       )}

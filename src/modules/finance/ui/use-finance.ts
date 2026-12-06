@@ -35,6 +35,12 @@ export function usePortfolio() {
   return useQuery({ ...trpc.finance.investments.portfolio.queryOptions(), ...alwaysFresh });
 }
 
+/** 钞汇 positions (computed) and trades. */
+export function useFxBook() {
+  const trpc = useTRPC();
+  return useQuery({ ...trpc.finance.fx.book.queryOptions(), ...alwaysFresh });
+}
+
 export function useAccountHistory(id: string) {
   const trpc = useTRPC();
   return useQuery({
@@ -67,6 +73,7 @@ export function useFinanceActions() {
   const a = trpc.finance.accounts;
   const s = trpc.finance.snapshots;
   const i = trpc.finance.investments;
+  const fx = trpc.finance.fx;
   return {
     setBaseCurrency: useMutation(trpc.finance.setBaseCurrency.mutationOptions(options)),
     createProvider: useMutation(p.create.mutationOptions(options)),
@@ -90,5 +97,10 @@ export function useFinanceActions() {
     createTransaction: useMutation(i.transactions.create.mutationOptions(options)),
     updateTransaction: useMutation(i.transactions.update.mutationOptions(options)),
     deleteTransaction: useMutation(i.transactions.delete.mutationOptions(options)),
+    createFxTrade: useMutation(fx.trades.create.mutationOptions(options)),
+    updateFxTrade: useMutation(fx.trades.update.mutationOptions(options)),
+    deleteFxTrade: useMutation(fx.trades.delete.mutationOptions(options)),
+    setFxRate: useMutation(fx.positions.setRate.mutationOptions(options)),
+    deleteFxPosition: useMutation(fx.positions.delete.mutationOptions(options)),
   };
 }

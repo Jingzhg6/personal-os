@@ -1,7 +1,13 @@
 "use client";
 
 import { useDraggable } from "@dnd-kit/core";
-import { ArrowRightLeft, CornerDownRight, GripVertical, ListChecks } from "lucide-react";
+import {
+  ArrowRightLeft,
+  ChevronRight,
+  CornerDownRight,
+  GripVertical,
+  ListChecks,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
@@ -34,6 +40,16 @@ export interface CardMoveMenu {
   onSelect: (id: string) => void;
 }
 
+/** Subtasks folded into the card (Eisenhower matrix): a toggle and the expanded list. */
+export interface CardSubtasks {
+  expanded: boolean;
+  onToggle: () => void;
+  /** Accessible name of the toggle. */
+  label: string;
+  /** The expanded list (rendered only when expanded). */
+  content: ReactNode;
+}
+
 export interface TaskCardProps {
   task: Task;
   lookups: TaskLookups;
@@ -45,6 +61,8 @@ export interface TaskCardProps {
   dragLabel: string;
   /** Hide the project chip inside a project's own views. */
   showProject?: boolean;
+  /** Visible subtasks folded under the card, expandable. */
+  subtasks?: CardSubtasks;
   testId?: string;
 }
 
@@ -105,6 +123,7 @@ function CardBody({
   actions,
   moveMenu,
   showProject = true,
+  subtasks,
   handle,
 }: Omit<TaskCardProps, "moveMenu" | "testId"> & { moveMenu?: CardMoveMenu; handle?: ReactNode }) {
   const t = useTranslations("tasks");
@@ -202,7 +221,25 @@ function CardBody({
           ) : null}
           {area ? <AreaBadge area={area} /> : null}
           {due ? <span className={cn("tabular-nums", dueTones[due.state])}>{due.text}</span> : null}
-          {task.subtaskCount > 0 ? (
+          {task.subtaskCount > 0 && subtasks && !preview ? (
+            <button
+              type="button"
+              aria-expanded={subtasks.expanded}
+              aria-label={subtasks.label}
+              title={subtasks.label}
+              onClick={subtasks.onToggle}
+              onPointerDown={(event) => event.stopPropagation()}
+              data-testid="card-subtasks-toggle"
+              className="inline-flex items-center gap-1 rounded px-1 tabular-nums hover:bg-surface-muted hover:text-foreground"
+            >
+              <ChevronRight
+                className={cn("size-3.5 transition-transform", subtasks.expanded && "rotate-90")}
+                aria-hidden
+              />
+              <ListChecks className="size-3.5" aria-hidden />
+              {`${task.completedSubtaskCount}/${task.subtaskCount}`}
+            </button>
+          ) : task.subtaskCount > 0 ? (
             <span className="inline-flex items-center gap-1 tabular-nums">
               <ListChecks className="size-3.5" aria-hidden />
               {`${task.completedSubtaskCount}/${task.subtaskCount}`}
@@ -215,6 +252,13 @@ function CardBody({
             </span>
           ))}
           <PriorityIcon priority={task.priority} />
+        </div>
+      ) : null}
+
+      {subtasks?.expanded && !preview ? (
+        // Rows inside the card are not drag starts for the card itself.
+        <div onPointerDown={(event) => event.stopPropagation()} className="pl-8">
+          {subtasks.content}
         </div>
       ) : null}
     </div>

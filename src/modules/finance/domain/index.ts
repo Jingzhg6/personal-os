@@ -21,6 +21,7 @@ import {
 
 export * from "./decimal";
 export * from "./investments";
+export * from "./fx";
 
 /*
  * Personal finance (ADR 0019): manual net-worth tracking. Providers hold accounts; accounts are

@@ -20,6 +20,18 @@ export const openProjectStatuses = [
   "paused",
 ] as const satisfies readonly ProjectStatus[];
 
+/** Past its target date and still open (planned, active or paused). */
+export function isProjectOverdue(
+  project: { targetDate: string | null; status: ProjectStatus },
+  today: string,
+): boolean {
+  return (
+    project.targetDate !== null &&
+    project.targetDate < today &&
+    (openProjectStatuses as readonly ProjectStatus[]).includes(project.status)
+  );
+}
+
 export interface Progress {
   /** Countable items: the project's tasks and their subtasks, not deleted, cancelled or failed. */
   total: number;

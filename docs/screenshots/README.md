@@ -333,10 +333,23 @@ A demo user (UTC, CNY) with two active projects and a planned one in 工作, tas
 | File                          | Page                             | Shows                                                                                         |
 | ----------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------- |
 | `01-kanban-area-projects.png` | `/projects/kanban`               | Project cards of 工作 with status, deadline, 2/5 · 40%; 官网改版 opened into its status board |
-| `02-matrix-project-view.png`  | `/tasks/matrix?view=projects`    | 项目视图: progress and open tasks per quadrant; 官网改版 expanded by quadrant                 |
+| `02-matrix-project-view.png`  | `/tasks/matrix?view=projects`    | 项目视图: progress and open tasks per quadrant; 官网改版 expanded (retired in V4)             |
 | `03-gantt-hierarchy.png`      | `/projects/gantt`                | Project bars derived from tasks; 交互设计 with its subtask nested; 全部收起                   |
 | `04-investments-account.png`  | `/finance/investments` (account) | CNY and USD totals apart; 证券账户 A: cash, holdings (price vs 按成本估算), transactions      |
 | `05-investments-overview.png` | `/finance/investments`           | Per-currency totals and account cards                                                         |
 | `06-navigation-customize.png` | `/` (调整顺序)                   | Navigation in reorder mode: drag handles on groups and pages, 完成                            |
 | `07-mobile-kanban.png`        | `/projects/kanban` (phone)       | iPhone 13: project cards stacked; no horizontal overflow                                      |
 | `08-mobile-investments.png`   | `/finance/investments` (phone)   | iPhone 13: totals and account cards; no horizontal overflow                                   |
+
+## V4 — View tweaks and 钞汇 (`v4/`)
+
+| File                           | Page                        | Shows                                                                                                                                                                        |
+| ------------------------------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `01-matrix-subtasks.png`       | `/tasks/matrix`             | Subtasks folded into their parent's card, one card expanded; a subtask with its own different quadrant shows 「自身：重要不紧急」                                            |
+| `02-tasks-project-filter.png`  | `/tasks?project=…,…`        | Multi-select 项目 filter open: chip names the two chosen projects, open projects first, 已结束的项目 below, 无项目 and 清除项目筛选                                          |
+| `03-matrix-project-filter.png` | `/tasks/matrix?project=…,…` | The same project filter in the matrix (the V3 project view switch is gone)                                                                                                   |
+| `04-gantt-overdue.png`         | `/projects/gantt`           | Red 「逾期」 badges before an overdue open project and its overdue open tasks / subtasks; items not yet due have none                                                        |
+| `05-fx-positions.png`          | `/finance/accounts`         | 钞汇 inside the bank card: USD 现汇 and EUR 现钞 with holding, average cost rate, cost, current rate, value, unrealised and realised P/L; trades of USD expanded; CNY totals |
+| `06-fx-trade-form.png`         | `/finance/accounts`         | The buy / sell form for a position: type, date, amount, rate (per 1 unit, with the per-100 hint), fee, the computed total                                                    |
+| `07-mobile-matrix.png`         | `/tasks/matrix` (phone)     | Folded subtasks on a phone (Pixel 7), no horizontal overflow                                                                                                                 |
+| `08-mobile-fx.png`             | `/finance/accounts` (phone) | 钞汇 figures on a phone, no horizontal overflow                                                                                                                              |

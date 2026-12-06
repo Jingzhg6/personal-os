@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { hasScheduleConflict, scheduleSpan, wouldCreateCycle } from "./dependencies";
-import { daysBetween, editSchedule, startOfWeek, timelineWindow } from "./timeline";
+import { daysBetween, editSchedule, isTaskOverdue, startOfWeek, timelineWindow } from "./timeline";
 
 describe("dependencies", () => {
   const edges = [
@@ -82,5 +82,20 @@ describe("timeline", () => {
       dueDate: "2026-11-04",
     });
     expect(editSchedule({ startDate: null, dueDate: null }, "move", 1)).toBeNull();
+  });
+});
+
+describe("isTaskOverdue", () => {
+  it("flags open tasks past their due date only", () => {
+    const today = "2026-12-06";
+    expect(isTaskOverdue({ dueDate: "2026-12-05", statusCategory: "started" }, today)).toBe(true);
+    expect(isTaskOverdue({ dueDate: "2026-12-06", statusCategory: "started" }, today)).toBe(false);
+    expect(isTaskOverdue({ dueDate: "2026-12-01", statusCategory: "completed" }, today)).toBe(
+      false,
+    );
+    expect(isTaskOverdue({ dueDate: "2026-12-01", statusCategory: "cancelled" }, today)).toBe(
+      false,
+    );
+    expect(isTaskOverdue({ dueDate: null, statusCategory: "backlog" }, today)).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import { day, mutate, query } from "./screenshots/support";
 
 /*
  * V3 (ADR 0029), one story for one fresh user: navigation reordered by dragging and kept, the
- * area Kanban with project cards, the matrix project view, the Gantt project → task → subtask
+ * area Kanban with project cards, the Gantt project → task → subtask
  * hierarchy, and investment accounts / holdings / transactions through the UI.
  */
 
@@ -158,26 +158,8 @@ test("2 — the area Kanban shows project cards with progress and moves tasks", 
   ).toContainText("2/4 个任务");
 });
 
-test("3 — the matrix project view groups the same tasks without reclassifying them", async ({
-  page,
-}) => {
-  await page.goto("/tasks/matrix");
-  await page.getByTestId("matrix-view-projects").click();
-  await expect(page).toHaveURL(/view=projects/);
-  const card = page.getByTestId("matrix-project").filter({ hasText: "网站改版" });
-  await expect(card).toContainText("2/4 个任务");
-  await expect(card).toContainText("重要且紧急 1"); // 设计稿
-  await expect(card).toContainText("未分类 1"); // its subtask 详情页 has no flags
-  await expect(card).toContainText("重要不紧急 0"); // 上线 is done
-  await card.getByTestId("matrix-project-toggle").click();
-  await expect(card.getByTestId("matrix-project-task")).toHaveCount(2);
-  await page.getByTestId("matrix-view-tasks").click();
-  await expect(page.getByTestId("matrix-zone-do")).toContainText("设计稿");
-  const design = await query<{ isUrgent: boolean; isImportant: boolean }>(page, "tasks.byId", {
-    id: ids.design,
-  });
-  expect(design).toMatchObject({ isUrgent: true, isImportant: true });
-});
+// Test 3 (the matrix project view) was retired in V4: the matrix filters by projects instead
+// (e2e/v4.spec.ts).
 
 test("4 — the Gantt chart nests project → task → subtask, each collapsible", async ({ page }) => {
   await page.goto("/projects/gantt");

@@ -25,6 +25,7 @@ import { PageHeader } from "@/shared/ui/page-header";
 
 import {
   flagsForPlacement,
+  foldSubtasks,
   matrixPlacement,
   matrixPlacements,
   quadrants,
@@ -41,6 +42,7 @@ import { useListUrlState } from "./use-list-state";
 import { useRecurrenceRefresh } from "./use-recurrence-refresh";
 import { useTaskPanel } from "./use-task-panel";
 import { useStatuses, useTags, useTaskActions, useTaskList } from "./use-task-data";
+import { StatusToggle } from "./status-toggle";
 import { TaskCard, TaskCardPreview } from "./task-card";
 
 const OPEN_CATEGORIES = ["backlog", "unstarted", "started"] as const;
@@ -63,14 +65,7 @@ const collisionDetection: CollisionDetection = (args) => {
  * Eisenhower matrix: open tasks (and subtasks) placed by their urgent / important flags.
  * It reads the same task records as every other view; moving a card only updates the flags.
  */
-export function MatrixView({
-  title,
-  headerActions,
-}: {
-  title: string;
-  /** Extra controls in the page header (V3: the task / project view switch). */
-  headerActions?: ReactNode;
-}) {
+export function MatrixView({ title }: { title: string }) {
   const t = useTranslations("tasks.matrix");
   const dndId = useId();
   const today = useToday();
@@ -104,6 +99,18 @@ export function MatrixView({
     [statuses, areas, tags],
   );
 
+  // Subtasks fold into their parent's card when the parent is shown too (V4); a subtask whose
+  // parent is hidden (closed, filtered out) keeps its own card with the parent hint.
+  const { roots, childrenOf } = useMemo(() => foldSubtasks(tasks), [tasks]);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleExpanded = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
   const byPlacement = useMemo(() => {
     const groups: Record<MatrixPlacement, Task[]> = {
       do: [],
@@ -112,9 +119,9 @@ export function MatrixView({
       eliminate: [],
       unsorted: [],
     };
-    for (const task of tasks) groups[matrixPlacement(task)].push(task);
+    for (const task of roots) groups[matrixPlacement(task)].push(task);
     return groups;
-  }, [tasks]);
+  }, [roots]);
 
   const placementTitle = (placement: unknown) =>
     typeof placement === "string" && placement in byPlacement
@@ -162,6 +169,30 @@ export function MatrixView({
     label: t(`placements.${placement}.title`),
   }));
 
+  const renderSubtasks = (parent: Task, depth: number): ReactNode => {
+    const children = childrenOf.get(parent.id) ?? [];
+    return (
+      <ul
+        className={cn("flex flex-col gap-0.5", depth > 0 && "pl-5")}
+        aria-label={t("subtasks.listLabel", { title: parent.title })}
+      >
+        {children.map((child) => (
+          <SubtaskRow
+            key={child.id}
+            task={child}
+            parentPlacement={matrixPlacement(parent)}
+            lookups={lookups}
+            selected={child.id === openTaskId}
+            onOpen={openTask}
+            actions={actions}
+          >
+            {childrenOf.has(child.id) ? renderSubtasks(child, depth + 1) : null}
+          </SubtaskRow>
+        ))}
+      </ul>
+    );
+  };
+
   const renderCard = (task: Task) => (
     <TaskCard
       key={task.id}
@@ -171,6 +202,21 @@ export function MatrixView({
       selected={task.id === openTaskId}
       onOpen={openTask}
       actions={actions}
+      subtasks={
+        childrenOf.has(task.id)
+          ? {
+              expanded: expanded.has(task.id),
+              onToggle: () => toggleExpanded(task.id),
+              label: expanded.has(task.id)
+                ? t("subtasks.hide", { title: task.title })
+                : t("subtasks.show", {
+                    title: task.title,
+                    count: childrenOf.get(task.id)!.length,
+                  }),
+              content: renderSubtasks(task, 0),
+            }
+          : undefined
+      }
       dragLabel={t("drag.handle", { title: task.title })}
       moveMenu={{
         label: t("moveMenu", { title: task.title }),
@@ -191,7 +237,6 @@ export function MatrixView({
               ? t("description")
               : `${t("summary", { unsorted: byPlacement.unsorted.length })} · ${t("description")}`
           }
-          actions={headerActions}
         />
 
         <FilterBar
@@ -266,6 +311,60 @@ export function MatrixView({
         ) : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * A subtask inside its parent's card: status, title (opens the panel), and its own quadrant when
+ * it has one that differs from the parent's (an unsorted subtask simply follows its parent).
+ */
+function SubtaskRow({
+  task,
+  parentPlacement,
+  lookups,
+  selected,
+  onOpen,
+  actions,
+  children,
+}: {
+  task: Task;
+  parentPlacement: MatrixPlacement;
+  lookups: TaskLookups;
+  selected: boolean;
+  onOpen: (id: string) => void;
+  actions: ReturnType<typeof useTaskActions>;
+  children?: ReactNode;
+}) {
+  const t = useTranslations("tasks.matrix");
+  const placement = matrixPlacement(task);
+  const status = lookups.statuses.get(task.statusId);
+  return (
+    <li data-testid="matrix-subtask" data-task-id={task.id}>
+      <div
+        className={cn(
+          "flex items-start gap-2 rounded px-1 py-0.5",
+          selected ? "bg-accent/60" : "hover:bg-surface-muted",
+        )}
+      >
+        <div className="pt-0.5">
+          <StatusToggle task={task} color={status?.color} actions={actions} />
+        </div>
+        <button
+          type="button"
+          onClick={() => onOpen(task.id)}
+          className="min-w-0 flex-1 rounded-sm pt-0.5 text-left text-sm"
+        >
+          <span className="line-clamp-2 break-words">{task.title}</span>
+        </button>
+        {placement !== "unsorted" && placement !== parentPlacement ? (
+          <span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+            <span aria-hidden className={cn("size-1.5 rounded-full", accents[placement])} />
+            {t("subtasks.ownPlacement", { placement: t(`placements.${placement}.title`) })}
+          </span>
+        ) : null}
+      </div>
+      {children}
+    </li>
   );
 }
 
