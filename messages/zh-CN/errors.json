@@ -108,7 +108,10 @@
     "sell_needs_quantity": "卖出需要填写数量。",
     "sell_exceeds_units": "卖出数量超过了当时持有的数量。",
     "sell_without_units": "这个持仓的数量未知（有未填数量的买入），不能记录卖出。",
-    "invalid_quantity": "数量必须是大于 0 的数字。"
+    "invalid_quantity": "数量必须是大于 0 的数字。",
+    "invalid_currency": "未知的币种代码。",
+    "fx_position_not_found": "这笔钞汇持仓不存在。",
+    "provider_has_fx": "机构下还有钞汇记录，不能删除，可以归档。"
   },
   "automation": {
     "rule_not_found": "自动化规则不存在。",

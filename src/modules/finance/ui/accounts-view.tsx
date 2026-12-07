@@ -33,6 +33,7 @@ import {
 } from "../domain";
 import { AccountFormDialog, ProviderFormDialog } from "./forms";
 import { useDay, useMoney } from "./format";
+import { FxSection } from "./fx-view";
 import { useFinanceActions, useFinanceStructure } from "./use-finance";
 
 type Confirm =
@@ -375,6 +376,7 @@ function ProviderCard({
             {t("newAccount")}
           </Button>
         ) : null}
+        <FxSection provider={provider} baseCurrency={data.baseCurrency} />
       </CardContent>
     </Card>
   );

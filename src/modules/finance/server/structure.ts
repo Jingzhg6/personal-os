@@ -5,7 +5,13 @@ import type { DbExecutor } from "@/shared/db/types";
 import { DomainError } from "@/shared/lib/errors";
 import { keyAfter, keyForMove } from "@/shared/lib/order";
 
-import { financeAccounts, financeProviders, financeSettings, financeSnapshots } from "../db";
+import {
+  financeAccounts,
+  financeFxPositions,
+  financeProviders,
+  financeSettings,
+  financeSnapshots,
+} from "../db";
 import {
   createAccountInput,
   type createProviderInput,
@@ -192,6 +198,12 @@ export async function deleteProvider(db: DbExecutor, userId: string, id: string)
     .where(and(eq(financeAccounts.providerId, id), eq(financeAccounts.userId, userId)))
     .limit(1);
   if (account) throw new DomainError("conflict", "finance.provider_has_accounts");
+  const [fx] = await db
+    .select({ id: financeFxPositions.id })
+    .from(financeFxPositions)
+    .where(and(eq(financeFxPositions.providerId, id), eq(financeFxPositions.userId, userId)))
+    .limit(1);
+  if (fx) throw new DomainError("conflict", "finance.provider_has_fx");
   await db
     .delete(financeProviders)
     .where(and(eq(financeProviders.id, id), eq(financeProviders.userId, userId)));

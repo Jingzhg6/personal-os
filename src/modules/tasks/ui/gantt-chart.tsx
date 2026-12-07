@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   CalendarClock,
   ChevronDown,
   ChevronRight,
@@ -25,7 +26,7 @@ import {
 
 import { useAreas } from "@/modules/areas/ui";
 import { useWeekStartsOn } from "@/modules/settings/ui";
-import type { MilestoneMarker, Project } from "@/modules/projects/domain";
+import { isProjectOverdue, type MilestoneMarker, type Project } from "@/modules/projects/domain";
 import { cn } from "@/shared/lib/cn";
 import { useTRPC } from "@/shared/trpc/react";
 import { colorClasses } from "@/shared/ui/color";
@@ -36,6 +37,7 @@ import {
   daysBetween,
   hasScheduleConflict,
   isClosedCategory,
+  isTaskOverdue,
   scheduleSpan,
   timelineWindow,
   type StatusCategory,
@@ -466,6 +468,11 @@ export function GanttChart({
                       project={project}
                       label={project ? project.name : t("noProject")}
                       linkable={!projectId}
+                      overdueLabel={
+                        project && isProjectOverdue(project, today)
+                          ? t("overdueProject", { date: shortDate(project.targetDate!) })
+                          : undefined
+                      }
                       open={row.open}
                       onToggle={() => toggleRow(`p:${row.key}`)}
                       span={
@@ -490,6 +497,10 @@ export function GanttChart({
                 const task = row.task;
                 const recurring = row.tasks.length > 1 || task.recurrenceId !== null;
                 const blocked = task.openBlockerCount > 0 && !isClosedCategory(task.statusCategory);
+                // V4: an open item past its due date is flagged before its name.
+                const overdueInstance = row.tasks.find((instance) =>
+                  isTaskOverdue(instance, today),
+                );
                 return (
                   <div key={task.id} className="contents">
                     <div
@@ -533,6 +544,13 @@ export function GanttChart({
                           className="size-3.5 shrink-0"
                         />
                       )}
+                      {overdueInstance ? (
+                        <OverdueMark
+                          label={t("overdueTask", {
+                            date: shortDate(overdueInstance.dueDate!),
+                          })}
+                        />
+                      ) : null}
                       <button
                         type="button"
                         onClick={() => openTask(task.id)}
@@ -574,11 +592,7 @@ export function GanttChart({
                             width={(daysBetween(span.start, span.end) + 1) * dayWidth}
                             dayWidth={dayWidth}
                             color={statusColor.get(instance.statusId) ?? "gray"}
-                            overdue={
-                              !isClosedCategory(instance.statusCategory) &&
-                              instance.dueDate !== null &&
-                              instance.dueDate < today
-                            }
+                            overdue={isTaskOverdue(instance, today)}
                             label={t("bar", { title: instance.title, dates })}
                             hideTitle={row.tasks.length > 1}
                             onOpen={() => openTask(instance.id)}
@@ -713,6 +727,23 @@ function arrowPath(x1: number, y1: number, x2: number, y2: number) {
   return `M${x1},${y1} H${x1 + gap} V${between} H${x2 - gap} V${y2} H${x2}`;
 }
 
+/** Red "逾期" badge before the name of an open item past its due / target date. */
+function OverdueMark({ label }: { label: string }) {
+  const t = useTranslations("tasks.gantt");
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-testid="gantt-overdue"
+      className="inline-flex shrink-0 items-center gap-0.5 rounded bg-danger/12 px-1 py-px text-[11px] leading-4 font-medium text-danger"
+    >
+      <AlertTriangle className="size-3" aria-hidden />
+      {t("overdue")}
+    </span>
+  );
+}
+
 function GroupRow({
   style,
   project,
@@ -722,11 +753,14 @@ function GroupRow({
   milestones,
   open,
   onToggle,
+  overdueLabel,
 }: {
   style: CSSProperties;
   project: Project | null;
   label: string;
   linkable: boolean;
+  /** Set when the project is past its target date and still open. */
+  overdueLabel?: string;
   open: boolean;
   onToggle: () => void;
   span: { left: number; width: number } | null;
@@ -756,6 +790,7 @@ function GroupRow({
           )}
         </button>
         <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", dot)} />
+        {overdueLabel ? <OverdueMark label={overdueLabel} /> : null}
         {project && linkable ? (
           <Link
             href={`/projects/${project.id}?view=gantt`}

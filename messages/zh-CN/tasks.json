@@ -182,7 +182,14 @@
     "label": "筛选条件",
     "project": "项目",
     "noProject": "无项目",
-    "milestone": "里程碑"
+    "milestone": "里程碑",
+    "projectSummary": "项目：{names}",
+    "projectMore": "{names} 等 {count} 个",
+    "projectSearch": "搜索项目",
+    "projectNone": "没有匹配的项目",
+    "projectsClosed": "已结束的项目",
+    "projectsClear": "清除项目筛选",
+    "projectHint": "可多选，显示所选项目的任务和子任务"
   },
   "sort": {
     "label": "排序",
@@ -310,6 +317,12 @@
     "emptyAll": {
       "title": "没有待处理的任务",
       "description": "添加任务后，可以在这里按紧急和重要程度分类。"
+    },
+    "subtasks": {
+      "show": "展开「{title}」的 {count} 个子任务",
+      "hide": "收起「{title}」的子任务",
+      "listLabel": "「{title}」的子任务",
+      "ownPlacement": "自身：{placement}"
     }
   },
   "kanban": {
@@ -377,7 +390,10 @@
     "empty": {
       "title": "还没有已排期的任务",
       "description": "给任务设置开始或截止日期后，它们就会出现在甘特图中。"
-    }
+    },
+    "overdue": "逾期",
+    "overdueTask": "已逾期未完成：截止 {date}",
+    "overdueProject": "项目已逾期未完成：目标日期 {date}"
   },
   "contributions": {
     "title": "成长贡献",

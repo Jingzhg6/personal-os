@@ -187,9 +187,8 @@ test("V3", async ({ page, browser }, testInfo) => {
   await expect(card.getByTestId("kanban-card").first()).toBeVisible();
   await shot(page, `${OUT}/01-kanban-area-projects.png`);
 
-  await page.goto("/tasks/matrix?view=projects");
-  await page.getByTestId("matrix-project").first().getByTestId("matrix-project-toggle").click();
-  await shot(page, `${OUT}/02-matrix-project-view.png`);
+  // 02-matrix-project-view.png: the matrix project view was retired in V4 (ADR 0030); the
+  // captured file is kept as a record of V3.
 
   await page.goto("/projects/gantt");
   await expect(page.getByTestId("gantt-group").first()).toBeVisible();

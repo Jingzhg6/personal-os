@@ -106,7 +106,7 @@ test("opens the shared detail panel and completes tasks from a card", async ({ p
   await expect(card(page, title)).toHaveCount(0); // the matrix shows open tasks only
 });
 
-test("shows subtasks with their parent", async ({ page }) => {
+test("folds subtasks into their parent's card, expandable (V4)", async ({ page }) => {
   const parent = unique("考试准备");
   const child = unique("口语练习");
   await addTo(page, "重要不紧急", parent);
@@ -116,6 +116,18 @@ test("shows subtasks with their parent", async ({ page }) => {
   await expect(panel(page).getByRole("button", { name: child, exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await expect(zone(page, "unsorted").getByText(child)).toBeVisible();
-  await expect(card(page, child)).toContainText(`属于「${parent}」`);
+  // No card of its own: it sits collapsed under its parent.
+  await expect(card(page, child)).toHaveCount(0);
+  const parentCard = card(page, parent);
+  await expect(parentCard.getByTestId("matrix-subtask")).toHaveCount(0);
+  await parentCard.getByRole("button", { name: `展开「${parent}」的 1 个子任务` }).click();
+  const row = parentCard.getByTestId("matrix-subtask").filter({ hasText: child });
+  await expect(row).toBeVisible();
+  // Without flags of its own it simply follows its parent: no placement tag.
+  await expect(row).not.toContainText("自身");
+  await row.getByRole("button", { name: child }).click();
+  await expect(panel(page).getByRole("textbox", { name: "标题" })).toHaveValue(child);
+  await page.keyboard.press("Escape");
+  await parentCard.getByRole("button", { name: `收起「${parent}」的子任务` }).click();
+  await expect(parentCard.getByTestId("matrix-subtask")).toHaveCount(0);
 });

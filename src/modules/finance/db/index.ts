@@ -328,3 +328,84 @@ export const financeInvestmentTransactions = pgTable(
     check("finance_investment_transactions_currency_format", sql`${t.currencyCode} ~ '^[A-Z]{3}$'`),
   ],
 );
+
+/**
+ * Foreign currency held at a bank (V4, 钞汇): one position per bank, currency, 现钞 / 现汇 and the
+ * currency it is bought with (the quote currency). Holdings, average cost and profit are computed
+ * from its trades; the current rate is entered by hand (nothing is fetched).
+ */
+export const financeFxPositions = pgTable(
+  "finance_fx_positions",
+  {
+    id: primaryId(),
+    userId: userId(),
+    providerId: uuid("provider_id").notNull(),
+    currencyCode: currency("currency_code"),
+    /** cash = 现钞 · spot = 现汇 */
+    cashType: text("cash_type").notNull(),
+    /** The currency paid and received (e.g. CNY); rates are quote units per 1 foreign unit. */
+    quoteCurrency: currency("quote_currency"),
+    currentRate: numeric("current_rate", { precision: 20, scale: 10 }),
+    rateDate: date("rate_date"),
+    notes: text("notes"),
+    ...timestamps(),
+  },
+  (t) => [
+    unique("finance_fx_positions_id_user_uq").on(t.id, t.userId),
+    unique("finance_fx_positions_key_uq").on(
+      t.userId,
+      t.providerId,
+      t.currencyCode,
+      t.cashType,
+      t.quoteCurrency,
+    ),
+    // NO ACTION: a bank with 钞汇 cannot be deleted (archive it instead).
+    foreignKey({
+      columns: [t.providerId, t.userId],
+      foreignColumns: [financeProviders.id, financeProviders.userId],
+      name: "finance_fx_positions_provider_fk",
+    }),
+    index("finance_fx_positions_provider_idx").on(t.providerId),
+    check("finance_fx_positions_cash_type_valid", sql`${t.cashType} in ('cash', 'spot')`),
+    check("finance_fx_positions_currency_format", sql`${t.currencyCode} ~ '^[A-Z]{3}$'`),
+    check("finance_fx_positions_quote_format", sql`${t.quoteCurrency} ~ '^[A-Z]{3}$'`),
+    check("finance_fx_positions_currencies_differ", sql`${t.currencyCode} <> ${t.quoteCurrency}`),
+    check(
+      "finance_fx_positions_rate_positive",
+      sql`${t.currentRate} is null or ${t.currentRate} > 0`,
+    ),
+  ],
+);
+
+/** One foreign-currency buy or sell (V4): units of the foreign currency at a rate, plus a fee. */
+export const financeFxTrades = pgTable(
+  "finance_fx_trades",
+  {
+    id: primaryId(),
+    userId: userId(),
+    positionId: uuid("position_id").notNull(),
+    /** buy · sell */
+    kind: text("kind").notNull(),
+    tradeDate: date("trade_date").notNull(),
+    /** Foreign-currency units bought or sold. */
+    amount: numeric("amount", { precision: 24, scale: 8 }).notNull(),
+    /** Quote-currency units per 1 foreign unit. */
+    rate: numeric("rate", { precision: 20, scale: 10 }).notNull(),
+    /** In the quote currency. */
+    fee: numeric("fee", MONEY).notNull().default("0"),
+    notes: text("notes"),
+    ...timestamps(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.positionId, t.userId],
+      foreignColumns: [financeFxPositions.id, financeFxPositions.userId],
+      name: "finance_fx_trades_position_fk",
+    }).onDelete("cascade"),
+    index("finance_fx_trades_position_idx").on(t.positionId, t.tradeDate),
+    check("finance_fx_trades_kind_valid", sql`${t.kind} in ('buy', 'sell')`),
+    check("finance_fx_trades_amount_positive", sql`${t.amount} > 0`),
+    check("finance_fx_trades_rate_positive", sql`${t.rate} > 0`),
+    check("finance_fx_trades_fee_nonnegative", sql`${t.fee} >= 0`),
+  ],
+);

@@ -302,19 +302,19 @@ Rules enforced in the service layer (`src/modules/tasks/server/service.ts`):
 
 Every task screen is a query over the same `tasks` table (`listTasks`, `src/modules/tasks/server/repository.ts`):
 
-| Screen                            | Query                                                                                                               |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 四象限矩阵 `/tasks/matrix`        | open tasks **and subtasks**, placed by `matrixPlacement(isUrgent, isImportant)`; moving a card writes the two flags |
-| 全部任务 `/tasks`                 | top-level tasks, user filters/sort/search                                                                           |
-| 工作 / 业务 / 行政任务 / 个人生活 | top-level tasks in the view's areas (`task_views`, default: the seeded area of the same name)                       |
-| 重要截止日期 `/admin/deadlines`   | open tasks **and subtasks** with a due date, sorted and grouped by due date                                         |
-| Search (any screen)               | title or description substring at any level (`pg_trgm` GIN indexes), shows the parent                               |
-| 回收站 `/tasks/trash`             | roots of each deletion batch                                                                                        |
-| 看板 `/projects/kanban`           | (M4) top-level tasks, one column per task status; moving a card sets the status                                     |
-| 甘特图 `/projects/gantt`          | (M5) top-level tasks with a start or due date, grouped by project, plus milestones and dependencies among them      |
-| 项目 `/projects/[id]` 任务 / 看板 | (M4) the list and the board above, filtered to `project_id` (a first-level subtask matches through its parent)      |
+| Screen                            | Query                                                                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 四象限矩阵 `/tasks/matrix`        | open tasks **and subtasks**, placed by `matrixPlacement(isUrgent, isImportant)`; moving a card writes the two flags; subtasks fold into a shown parent's card (V4) |
+| 全部任务 `/tasks`                 | top-level tasks, user filters/sort/search                                                                                                                          |
+| 工作 / 业务 / 行政任务 / 个人生活 | top-level tasks in the view's areas (`task_views`, default: the seeded area of the same name)                                                                      |
+| 重要截止日期 `/admin/deadlines`   | open tasks **and subtasks** with a due date, sorted and grouped by due date                                                                                        |
+| Search (any screen)               | title or description substring at any level (`pg_trgm` GIN indexes), shows the parent                                                                              |
+| 回收站 `/tasks/trash`             | roots of each deletion batch                                                                                                                                       |
+| 看板 `/projects/kanban`           | (M4) top-level tasks, one column per task status; moving a card sets the status                                                                                    |
+| 甘特图 `/projects/gantt`          | (M5) top-level tasks with a start or due date, grouped by project, plus milestones and dependencies among them                                                     |
+| 项目 `/projects/[id]` 任务 / 看板 | (M4) the list and the board above, filtered to `project_id` (a first-level subtask matches through its parent)                                                     |
 
-Filters, sort and search live in the URL (`?q=&status=&priority=&area=&tag=&urgent=&important=&due=&sort=`),
+Filters, sort and search live in the URL (`?q=&status=&priority=&area=&project=&tag=&urgent=&important=&due=&sort=`; `project` takes several ids, V4),
 parsed by `readListParams` / `writeListParams` in the domain, so every view is shareable.
 "Today" for due-date filters is sent by the client in the user's timezone.
 

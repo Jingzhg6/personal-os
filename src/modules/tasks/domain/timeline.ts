@@ -1,5 +1,7 @@
 import { addDays, type IsoDate } from "./dates";
 import { scheduleSpan } from "./dependencies";
+import { isClosedCategory } from "./statuses";
+import type { Task } from "./tasks";
 
 /*
  * Pure helpers for the Gantt chart: the visible window and date arithmetic for moving and
@@ -66,4 +68,12 @@ export function editSchedule(
   }
   const dueDate = addDays(span.end, delta);
   return dueDate < span.start ? null : { startDate: span.start, dueDate };
+}
+
+/** Past its due date and still open (not completed, cancelled or failed). */
+export function isTaskOverdue(
+  task: Pick<Task, "dueDate" | "statusCategory">,
+  today: string,
+): boolean {
+  return task.dueDate !== null && task.dueDate < today && !isClosedCategory(task.statusCategory);
 }

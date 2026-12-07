@@ -31,6 +31,8 @@ import {
   financeInvestmentAccounts,
   financeInvestments,
   financeInvestmentTransactions,
+  financeFxPositions,
+  financeFxTrades,
   financeProviders,
   financeSettings,
   financeSnapshots,
@@ -222,6 +224,11 @@ async function collect(db: DbExecutor, id: string) {
         financeInvestmentTransactions.tradeDate,
         financeInvestmentTransactions.id,
       ]),
+      fxPositions: await owned(financeFxPositions, [
+        financeFxPositions.createdAt,
+        financeFxPositions.id,
+      ]),
+      fxTrades: await owned(financeFxTrades, [financeFxTrades.tradeDate, financeFxTrades.id]),
     },
     schedule: {
       blocks: await owned(scheduleBlocks, [scheduleBlocks.startAt, scheduleBlocks.id]),

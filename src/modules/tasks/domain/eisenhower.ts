@@ -36,3 +36,26 @@ export function flagsForPlacement(
 ): Pick<Task, "isUrgent" | "isImportant"> {
   return flagsByPlacement[placement];
 }
+
+/**
+ * Splits the loaded tasks into cards (tasks whose parent is not loaded) and, per task, its loaded
+ * subtasks — at any depth, so a sub-subtask folds under its own parent.
+ */
+export function foldSubtasks<T extends Pick<Task, "id" | "parentTaskId">>(
+  tasks: T[],
+): {
+  roots: T[];
+  childrenOf: Map<string, T[]>;
+} {
+  const ids = new Set(tasks.map((task) => task.id));
+  const roots: T[] = [];
+  const childrenOf = new Map<string, T[]>();
+  for (const task of tasks) {
+    if (task.parentTaskId && ids.has(task.parentTaskId)) {
+      childrenOf.set(task.parentTaskId, [...(childrenOf.get(task.parentTaskId) ?? []), task]);
+    } else {
+      roots.push(task);
+    }
+  }
+  return { roots, childrenOf };
+}

@@ -65,6 +65,8 @@ const exported: Record<string, string> = {
   finance_investments: "finance.investments",
   finance_investment_accounts: "finance.investmentAccounts",
   finance_investment_transactions: "finance.investmentTransactions",
+  finance_fx_positions: "finance.fxPositions",
+  finance_fx_trades: "finance.fxTrades",
   schedule_blocks: "schedule.blocks",
   automation_rules: "automation.rules",
   automation_executions: "automation.executions",
@@ -236,6 +238,16 @@ async function seed({ api, name }: Ctx) {
     tradeDate: "2026-09-01",
     quantity: "10",
     unitPrice: "100",
+  });
+  await api.finance.fx.trades.create({
+    providerId: bank.id,
+    currency: "USD",
+    cashType: "spot",
+    quoteCurrency: "CNY",
+    kind: "buy",
+    tradeDate: "2026-09-02",
+    amount: "100",
+    rate: "7.1",
   });
   await api.schedule.create({
     taskId: task.id,

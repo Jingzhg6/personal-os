@@ -477,6 +477,176 @@ describe("snapshots and valuation", () => {
   });
 });
 
+describe("钞汇 (foreign currency at a bank)", () => {
+  it("records buys and sells per currency and 钞/汇, computing holding, cost and profit", async () => {
+    const { api } = await setup();
+    const { boc } = await seed(api);
+    const base = { providerId: boc.id, currency: "usd", quoteCurrency: "CNY" } as const;
+    await api.fx.trades.create({
+      ...base,
+      cashType: "spot",
+      kind: "buy",
+      tradeDate: "2026-01-05",
+      amount: "1000",
+      rate: "7.1",
+    });
+    await api.fx.trades.create({
+      ...base,
+      cashType: "spot",
+      kind: "sell",
+      tradeDate: "2026-02-05",
+      amount: "400",
+      rate: "7.2",
+      fee: "4",
+    });
+    // 现钞 is its own position.
+    await api.fx.trades.create({
+      ...base,
+      cashType: "cash",
+      kind: "buy",
+      tradeDate: "2026-01-06",
+      amount: "200",
+      rate: "7.05",
+    });
+    const book = await api.fx.book();
+    expect(book.positions).toHaveLength(2);
+    const spot = book.positions.find((p) => p.cashType === "spot")!;
+    expect(spot).toMatchObject({
+      currency: "USD",
+      quoteCurrency: "CNY",
+      units: "600.00000000",
+      costBasis: "4260.000000",
+      realized: "36.000000", // 2880 − 4 − 2840
+      marketValue: null,
+    });
+    await api.fx.positions.setRate({ id: spot.id, rate: "7.3", rateDate: "2026-03-01" });
+    const valued = (await api.fx.book()).positions.find((p) => p.id === spot.id)!;
+    expect(valued).toMatchObject({ marketValue: "4380.000000", unrealized: "120.000000" });
+  });
+
+  it("refuses to sell more than held — also when an edit or delete would cause it", async () => {
+    const { api } = await setup();
+    const { boc } = await seed(api);
+    const base = {
+      providerId: boc.id,
+      currency: "EUR",
+      cashType: "cash",
+      quoteCurrency: "CNY",
+    } as const;
+    await rejects(
+      api.fx.trades.create({
+        ...base,
+        kind: "sell",
+        tradeDate: "2026-01-01",
+        amount: "1",
+        rate: "8",
+      }),
+      "finance.sell_exceeds_units",
+    );
+    const buy = await api.fx.trades.create({
+      ...base,
+      kind: "buy",
+      tradeDate: "2026-01-01",
+      amount: "100",
+      rate: "7.8",
+    });
+    const sell = await api.fx.trades.create({
+      ...base,
+      kind: "sell",
+      tradeDate: "2026-02-01",
+      amount: "100",
+      rate: "7.9",
+    });
+    await rejects(
+      api.fx.trades.update({ id: buy.id, patch: { amount: "50" } }),
+      "finance.sell_exceeds_units",
+    );
+    await rejects(api.fx.trades.delete({ id: buy.id }), "finance.sell_exceeds_units");
+    await api.fx.trades.update({ id: sell.id, patch: { amount: "40" } });
+    expect((await api.fx.book()).positions[0]!.units).toBe("60.00000000");
+    await rejects(
+      api.fx.trades.create({
+        ...base,
+        kind: "buy",
+        tradeDate: "2026-01-01",
+        amount: "1",
+        rate: "0",
+      }),
+      "finance.invalid_rate",
+    );
+    await expect(
+      api.fx.trades.create({
+        ...base,
+        quoteCurrency: "EUR",
+        kind: "buy",
+        tradeDate: "2026-01-01",
+        amount: "1",
+        rate: "1",
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("keeps a bank with 钞汇 from being deleted, and deletes a position with its trades", async () => {
+    const { api } = await setup();
+    const empty = await api.providers.create({ name: "招商银行", providerType: "bank" });
+    await api.fx.trades.create({
+      providerId: empty.id,
+      currency: "JPY",
+      cashType: "spot",
+      quoteCurrency: "CNY",
+      kind: "buy",
+      tradeDate: "2026-01-01",
+      amount: "10000",
+      rate: "0.048",
+    });
+    await rejects(api.providers.delete({ id: empty.id }), "finance.provider_has_fx");
+    const [position] = (await api.fx.book()).positions;
+    await api.fx.positions.delete({ id: position!.id });
+    expect(await api.fx.book()).toEqual({ positions: [], trades: [] });
+    await api.providers.delete({ id: empty.id });
+  });
+
+  it("never reads or changes another user's 钞汇", async () => {
+    const owner = await setup();
+    const other = await setup();
+    const { boc } = await seed(owner.api);
+    const trade = await owner.api.fx.trades.create({
+      providerId: boc.id,
+      currency: "USD",
+      cashType: "spot",
+      quoteCurrency: "CNY",
+      kind: "buy",
+      tradeDate: "2026-01-01",
+      amount: "1",
+      rate: "7",
+    });
+    const [position] = (await owner.api.fx.book()).positions;
+    expect(await other.api.fx.book()).toEqual({ positions: [], trades: [] });
+    await rejects(
+      other.api.fx.trades.create({
+        providerId: boc.id,
+        currency: "USD",
+        cashType: "spot",
+        quoteCurrency: "CNY",
+        kind: "buy",
+        tradeDate: "2026-01-01",
+        amount: "1",
+        rate: "7",
+      }),
+      "finance.provider_not_found",
+    );
+    await rejects(other.api.fx.trades.delete({ id: trade.id }), "finance.transaction_not_found");
+    await rejects(
+      other.api.fx.positions.setRate({ id: position!.id, rate: "1" }),
+      "finance.fx_position_not_found",
+    );
+    await rejects(
+      other.api.fx.positions.delete({ id: position!.id }),
+      "finance.fx_position_not_found",
+    );
+  });
+});
+
 describe("ownership", () => {
   it("never reads or changes another user's institutions, accounts or snapshots", async () => {
     const owner = await setup();
