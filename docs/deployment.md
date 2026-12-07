@@ -38,20 +38,18 @@ Docker 运行方式会启动四个部分，并自动按顺序启动：
 
 3. 下载 Personal OS 的代码。
 
-   > ⚠️ **重要**：当前的 Phase 1 最终版本位于 **`phase1-final`** 分支。在它合并到 `main` 之前，**必须下载 `phase1-final` 分支的 ZIP**。不要在仓库首页直接点 Code → Download ZIP：那样下载的是默认分支 `main`，里面还没有部署所需的 `deploy` 文件夹。
-   - 下载链接：<https://github.com/Jingzhg6/personal-os/archive/refs/heads/phase1-final.zip>
-     （如果仓库是私有的，请先在浏览器里登录 GitHub。）
-   - 也可以在 GitHub 页面左上角把分支从 `main` 切换到 `phase1-final`，再点 Code → Download ZIP。
-   - 解压后的文件夹通常叫 `personal-os-phase1-final`。⚠️ Windows 的“全部解压缩”可能会多套一层同名文件夹，请进入里面那一层。
-   - **解压后请确认**：文件夹里有 `deploy` 文件夹，并且其中有 `compose.yaml` 文件，也就是存在 `deploy/compose.yaml`。如果没有，说明下载的不是 `phase1-final` 分支，请重新下载。
+   - 下载 `main` 分支的 ZIP：<https://github.com/Jingzhg6/personal-os/archive/refs/heads/main.zip>
+     （如果仓库是私有的，请先在浏览器里登录 GitHub。）也可以在仓库首页点 Code → Download ZIP。
+   - 解压后的文件夹通常叫 `personal-os-main`。⚠️ Windows 的“全部解压缩”可能会多套一层同名文件夹，请进入里面那一层。
+   - **解压后请确认**：文件夹里有 `deploy/compose.yaml`。
 
    然后在终端进入 `deploy` 文件夹：
 
    ```bash
-   cd 你的路径/personal-os-phase1-final/deploy
+   cd 你的路径/personal-os-main/deploy
    ```
 
-   - ⚠️ Windows 示例：`cd "$HOME\Downloads\personal-os-phase1-final\deploy"`。路径里有空格时，整个路径要用引号括起来（如本例）。
+   - ⚠️ Windows 示例：`cd "$HOME\Downloads\personal-os-main\deploy"`。路径里有空格时，整个路径要用引号括起来（如本例）。
    - 进入后可以运行 `ls compose.yaml` 确认文件存在：能列出文件即正确，报错则说明不在正确的文件夹里。
    - 小技巧：在资源管理器里打开 `deploy` 文件夹，在地址栏输入 `powershell` 后按回车，会直接在这个文件夹里打开 PowerShell。
 
@@ -122,7 +120,18 @@ docker compose ps
 | 再次启动         | `docker compose up -d`                                                                        |
 | 查看是否正常     | `docker compose ps`，或打开 <http://localhost:3000/api/health>，看到 `{"status":"ok"}` 即正常 |
 | 查看日志         | `docker compose logs app`；自动化后台的日志：`docker compose logs worker`                     |
-| 更新到新版本     | 先下载新代码，再运行 `docker compose up -d --build`（数据库会自动升级）                       |
+| 更新到新版本     | 见下面的「升级到新版本」                                                                      |
+
+### 升级到新版本
+
+你的数据在 Docker 数据卷里，不在代码文件夹里，所以换一个新的代码文件夹不会丢数据。
+
+1. **先备份**：按第五节导出 JSON，并做一次完整数据库备份。
+2. 在**旧的** `deploy` 文件夹里停止运行：`docker compose down`（不要加 `-v`）。
+3. 按第一节第 3 步下载最新的 `main` 分支 ZIP 并解压。
+4. 把**旧的** `deploy/.env` 复制到**新的** `deploy` 文件夹里。必须用原来的 `.env`：数据库密码在第一次启动时就定下了，换成新密码会导致 `migrate` 失败。
+5. 在新的 `deploy` 文件夹里运行 `docker compose up -d --build`。`migrate` 会自动升级数据库结构（只增加新表和新字段，不改动已有数据），`docker compose ps` 显示 `migrate` 为 `Exited (0)` 即成功。
+6. 打开 <http://localhost:3000>，用原来的账户登录，确认数据都在。
 
 电脑重启后，只要 Docker Desktop 在运行，Personal OS 会自动启动（`restart: unless-stopped`）。⚠️ Windows / macOS：请在 Docker Desktop 的设置里勾选“登录时启动 Docker Desktop”。
 
