@@ -48,3 +48,9 @@ No external calendar sync.
 ## Not done (next steps of §5.4)
 
 Read-only import from Google, two-way sync, recurring events and reminders.
+
+## Follow-up: one calendar entry
+
+The sidebar's old 「日历」 item (`/calendar`, a 即将推出 placeholder) is removed: the calendar is
+「日程规划」. `/calendar` redirects to `/schedule` so old links keep working; saved navigation
+layouts drop the unknown id on their own.

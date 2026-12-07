@@ -216,6 +216,18 @@ test("6 — the dashboard lists today's plan, deadlines and milestones", async (
   await expect(page).toHaveURL(/\/schedule\?view=day&task=/);
 });
 
+test("6b — the sidebar has no separate 「日历」 entry; /calendar opens the planner", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "主导航" });
+  await expect(nav.getByRole("link", { name: "日程规划" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "日历", exact: true })).toHaveCount(0);
+  await page.goto("/calendar");
+  await expect(page).toHaveURL(/\/schedule$/);
+  await expect(page.getByTestId("schedule-planner")).toBeVisible();
+});
+
 test("7 — another user sees none of it; the planner fits a phone", async ({
   browser,
 }, testInfo) => {

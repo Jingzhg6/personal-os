@@ -52,7 +52,7 @@ describe("navigation", () => {
     ]);
     expect(items("work")).toEqual(["work", "business", "adminTasks", "goals"]);
     expect(items("life")).toEqual(
-      expect.arrayContaining(["learning", "fitness", "skills", "personal", "calendar"]),
+      expect.arrayContaining(["learning", "fitness", "skills", "personal"]),
     );
     expect(items("records")).toEqual(["documents"]);
     expect(items("finance")).toEqual(["financeOverview", "financeAccounts", "financeInvestments"]);
