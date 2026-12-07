@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  calendarLayers,
   conflictingBlockIds,
   layoutColumns,
   layoutSegments,
+  shownLayers,
   startOfWeek,
   stepAnchor,
   viewDates,
@@ -61,5 +63,28 @@ describe("schedule layout", () => {
       ["b", 1, 2],
       ["c", 0, 1],
     ]);
+  });
+});
+
+describe("P2 calendar helpers", () => {
+  it("ignores skipped blocks in conflicts", () => {
+    const blocks = [
+      { id: "a", startAt: at("2026-11-03T09:00Z"), endAt: at("2026-11-03T10:00Z"), allDay: false },
+      {
+        id: "b",
+        startAt: at("2026-11-03T09:30Z"),
+        endAt: at("2026-11-03T11:00Z"),
+        allDay: false,
+        status: "skipped" as const,
+      },
+    ];
+    expect(conflictingBlockIds(blocks).size).toBe(0);
+  });
+
+  it("reads the saved layer choice; null or missing means every layer", () => {
+    expect([...shownLayers(null)]).toEqual([...calendarLayers]);
+    expect([...shownLayers(undefined)]).toEqual([...calendarLayers]);
+    expect([...shownLayers(["events", "bogus", "blocks"])]).toEqual(["blocks", "events"]);
+    expect(shownLayers([]).size).toBe(0);
   });
 });

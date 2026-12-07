@@ -68,6 +68,7 @@ const exported: Record<string, string> = {
   finance_fx_positions: "finance.fxPositions",
   finance_fx_trades: "finance.fxTrades",
   schedule_blocks: "schedule.blocks",
+  calendar_events: "schedule.events",
   automation_rules: "automation.rules",
   automation_executions: "automation.executions",
   automation_effects: "automation.effects",
@@ -248,6 +249,12 @@ async function seed({ api, name }: Ctx) {
     tradeDate: "2026-09-02",
     amount: "100",
     rate: "7.1",
+  });
+  await api.schedule.events.create({
+    title: `${name}-看牙医`,
+    startAt: new Date("2026-10-21T01:00:00Z"),
+    endAt: new Date("2026-10-21T02:00:00Z"),
+    allDay: false,
   });
   await api.schedule.create({
     taskId: task.id,

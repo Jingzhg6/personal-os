@@ -8,14 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
-import {
-  DEFAULT_BLOCK_MINUTES,
-  dayDiff,
-  shiftDate,
-  SLOT_MINUTES,
-  snapMinutes,
-  type ScheduleBlock,
-} from "../domain";
+import { DEFAULT_BLOCK_MINUTES, dayDiff, shiftDate, SLOT_MINUTES, snapMinutes } from "../domain";
 import type { BlockTimes, Clock } from "./use-schedule";
 
 /*
@@ -32,10 +25,18 @@ export interface DragTask {
   estimatedMinutes: number | null;
 }
 
+/** What can be moved or resized: a schedule block or an internal event (P2). */
+export interface Timed {
+  id: string;
+  startAt: Date;
+  endAt: Date;
+  allDay: boolean;
+}
+
 export type DragOp =
   | { kind: "create"; task: DragTask }
-  | { kind: "move"; block: ScheduleBlock; grab: Hit | null }
-  | { kind: "resize-start" | "resize-end" | "resize-days"; block: ScheduleBlock };
+  | { kind: "move"; block: Timed; grab: Hit | null }
+  | { kind: "resize-start" | "resize-end" | "resize-days"; block: Timed };
 
 export type Hit = { type: "grid"; date: string; minutes: number } | { type: "day"; date: string };
 

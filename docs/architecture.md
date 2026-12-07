@@ -500,7 +500,7 @@ Key decisions: `priority` is independent of `is_urgent`/`is_important` (null = n
 into the matrix); project progress is computed, never stored by hand; ordering uses fractional
 `sort_key`s.
 
-### 5.4 Phase 2: calendar (designed, not built)
+### 5.4 Phase 2: calendar (step 1 built, ADR 0031)
 
 Phase 2 starts with the internal chain **Task → Schedule Block → Calendar Event**:
 
@@ -515,7 +515,10 @@ calendar_links      id, schedule_block_id | milestone_id | task_id(deadline), ca
 External providers are added **incrementally**, behind a `CalendarProvider` interface
 (`listCalendars`, `listChanges(syncToken)`, `createEvent`, `updateEvent`, `deleteEvent`):
 
-1. Internal calendar view of schedule blocks (no provider).
+1. Internal calendar view of schedule blocks (no provider). **Built** (ADR 0031): block status
+   (planned | done | skipped; `moved` is not stored, a move just changes the times), internal
+   `calendar_events` (`source = internal`), deadline / milestone markers computed on read (no
+   `calendar_links` yet), layer toggles and the dashboard's 「今天的日程」.
 2. **Read-only import** (Google first): `calendar_accounts`, `calendars`, imported events.
 3. **Controlled two-way sync** per user-chosen rules (schedule blocks / deadlines / milestones /
    selected tasks / manual only). Safeguards: app-created events are tagged with a private

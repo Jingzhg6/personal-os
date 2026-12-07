@@ -41,6 +41,73 @@ export const listBlocksInput = z
     message: "Invalid range",
   });
 
+/* --------------------------------------------------------------------- P2: status, events */
+
+/** What became of a planned block. Marking it never changes the task. */
+export const blockStatuses = ["planned", "done", "skipped"] as const;
+export type BlockStatus = (typeof blockStatuses)[number];
+export const setBlockStatusInput = z.object({ id: z.uuid(), status: z.enum(blockStatuses) });
+
+const eventText = z.object({
+  title: z.string().trim().min(1).max(200),
+  notes: z.string().trim().max(2000).nullable().optional(),
+});
+export const createEventInput = z.intersection(eventText, blockTimes);
+export const updateEventInput = z.intersection(
+  z.intersection(z.object({ id: z.uuid() }), eventText),
+  blockTimes,
+);
+
+/** An appointment or other time taken that is not a task (internal calendar event). */
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  startAt: Date;
+  endAt: Date;
+  allDay: boolean;
+  notes: string | null;
+}
+
+const isoDate = z.iso.date();
+/** Deadlines and milestones of [from, to] (calendar days, inclusive). */
+export const listMarkersInput = z
+  .object({ from: isoDate, to: isoDate })
+  .refine((r) => r.to >= r.from && dayDiff(r.from, r.to) <= MAX_RANGE_DAYS, {
+    message: "Invalid range",
+  });
+
+/** Read-only calendar markers, read from tasks and milestones at query time (never copied). */
+export interface CalendarMarkers {
+  deadlines: {
+    taskId: string;
+    title: string;
+    dueDate: string;
+    dueTime: string | null;
+    projectId: string | null;
+  }[];
+  milestones: {
+    id: string;
+    name: string;
+    projectId: string;
+    projectName: string;
+    dueDate: string;
+    done: boolean;
+  }[];
+}
+
+/** Layers the planner can show; the user's choice is saved in their settings. */
+export const calendarLayers = ["blocks", "events", "deadlines", "milestones"] as const;
+export type CalendarLayer = (typeof calendarLayers)[number];
+
+/** The saved layer choice (unknown ids dropped); null = every layer. */
+export function shownLayers(saved: readonly string[] | null | undefined): Set<CalendarLayer> {
+  if (!saved) return new Set(calendarLayers);
+  return new Set(calendarLayers.filter((layer) => saved.includes(layer)));
+}
+
+/** How far back the 「待处理」 tray looks for planned blocks that already ended. */
+export const PENDING_DAYS = 30;
+
 export type CreateBlockInput = z.infer<typeof createBlockInput>;
 export type UpdateBlockInput = z.infer<typeof updateBlockInput>;
 
@@ -51,6 +118,7 @@ export interface ScheduleBlock {
   startAt: Date;
   endAt: Date;
   allDay: boolean;
+  status: BlockStatus;
   task: {
     title: string;
     statusCategory: string;
@@ -62,12 +130,17 @@ export interface ScheduleBlock {
   };
 }
 
-/** Ids of timed blocks that overlap another timed block (all-day plans never conflict). */
+/**
+ * Ids of timed items (blocks and events) that overlap another timed item. All-day plans never
+ * conflict, and neither do skipped blocks.
+ */
 export function conflictingBlockIds(
-  blocks: readonly Pick<ScheduleBlock, "id" | "startAt" | "endAt" | "allDay">[],
+  blocks: readonly (Pick<ScheduleBlock, "id" | "startAt" | "endAt" | "allDay"> & {
+    status?: BlockStatus;
+  })[],
 ): Set<string> {
   const timed = blocks
-    .filter((b) => !b.allDay)
+    .filter((b) => !b.allDay && b.status !== "skipped")
     .toSorted((a, b) => a.startAt.getTime() - b.startAt.getTime());
   const conflicts = new Set<string>();
   for (let i = 0; i < timed.length; i++) {

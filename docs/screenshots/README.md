@@ -353,3 +353,15 @@ A demo user (UTC, CNY) with two active projects and a planned one in 工作, tas
 | `06-fx-trade-form.png`         | `/finance/accounts`         | The buy / sell form for a position: type, date, amount, rate (per 1 unit, with the per-100 hint), fee, the computed total                                                    |
 | `07-mobile-matrix.png`         | `/tasks/matrix` (phone)     | Folded subtasks on a phone (Pixel 7), no horizontal overflow                                                                                                                 |
 | `08-mobile-fx.png`             | `/finance/accounts` (phone) | 钞汇 figures on a phone, no horizontal overflow                                                                                                                              |
+
+## P2 — Calendar (`p2-calendar/`)
+
+| File                            | Page                             | Shows                                                                                                                       |
+| ------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `01-week-all-layers.png`        | `/schedule`                      | Week view with blocks, events (green), deadlines (dashed red) and milestones as all-day markers, conflicts, the 待处理 tray |
+| `02-day-block-status.png`       | `/schedule?view=day` (yesterday) | A done block (dimmed, check) selected: 这次安排：已完成 and 恢复为计划中; a skipped block dashed                            |
+| `03-day-event-conflict.png`     | `/schedule?view=day`             | A new event 客户电话 saved over 写季度总结: both flagged; the event editor                                                  |
+| `04-month-layers.png`           | `/schedule?view=month`           | Month view with the 截止日期 layer turned off                                                                               |
+| `05-dashboard-today.png`        | `/`                              | 「今天的日程」: all-day milestone first, then events, blocks and a deadline by time                                         |
+| `06-mobile-planner.png`         | `/schedule?view=day` (phone)     | Pixel 7: tray, quadrant list, layer toggles and the day view; no horizontal overflow                                        |
+| `07-mobile-dashboard-today.png` | `/` (phone)                      | Pixel 7: the 今天的日程 card                                                                                                |

@@ -144,6 +144,7 @@
     "panels": {
       "character": "角色",
       "xp": "经验值",
+      "today": "今天的日程",
       "growth": "成长",
       "focus": "成长重点",
       "levelReward": "等级奖励",

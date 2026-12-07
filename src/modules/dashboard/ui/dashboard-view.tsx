@@ -17,6 +17,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
 import { REWARD_XP_RATES } from "@/modules/character/domain";
+import { TodayAgenda } from "@/modules/schedule/ui";
 import { Card, CardContent } from "@/shared/ui/card";
 import { PageHeader } from "@/shared/ui/page-header";
 import { ProgressBar } from "@/shared/ui/progress-bar";
@@ -107,6 +108,8 @@ function panelOf(id: DashboardPanelId, data: DashboardOverview, userName: string
       return { id, className: FULL, content: <CharacterHeader userName={userName} data={data} /> };
     case "xp":
       return { id, className: FULL, content: <XpCards data={data} /> };
+    case "today":
+      return { id, className: "md:col-span-2 lg:col-span-1", content: <TodayAgenda /> };
     case "growth":
       return { id, className: FULL, content: <GrowthSection data={data} /> };
     case "focus":
