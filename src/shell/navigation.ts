@@ -5,7 +5,6 @@ import {
   AlarmClock,
   Briefcase,
   CalendarClock,
-  CalendarDays,
   ChartColumn,
   ChartGantt,
   ChartLine,
@@ -232,7 +231,6 @@ export const navigation: NavSection[] = [
         phase: 1,
         milestone: "M2",
       },
-      { id: "calendar", href: "/calendar", icon: CalendarDays, module: "calendar", phase: 2 },
       {
         id: "character",
         href: "/character",
