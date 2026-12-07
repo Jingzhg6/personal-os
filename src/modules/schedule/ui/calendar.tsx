@@ -1,12 +1,12 @@
 "use client";
 
-import { AlertTriangle, Repeat } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, Flag, Repeat, SkipForward } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 
 import { cn } from "@/shared/lib/cn";
 
-import { layoutColumns, layoutSegments, type ScheduleBlock } from "../domain";
+import { layoutColumns, layoutSegments, type BlockStatus } from "../domain";
 import type { DragOp } from "./drag";
 import type { Clock } from "./use-schedule";
 
@@ -23,13 +23,36 @@ const HEADING_WIDE = {
 const HEADING_DAY = { timeZone: "UTC", weekday: "short", month: "long", day: "numeric" } as const;
 const WEEKDAY = { timeZone: "UTC", weekday: "short" } as const;
 
-/** A block as drawn: the stored block, or its live preview while dragged. */
-export interface ShownBlock extends ScheduleBlock {
+/**
+ * Anything the calendar draws (P2): a schedule block, an internal event, or a read-only marker
+ * (a task's deadline, a milestone). The planner maps its data into these; the calendar never
+ * reads tasks or events itself.
+ */
+export type ItemKind = "block" | "event" | "deadline" | "milestone";
+
+export interface CalendarItem {
+  /** Unique across kinds: block / event ids, `d:<taskId>`, `m:<milestoneId>`, `new:…`. */
+  id: string;
+  kind: ItemKind;
+  startAt: Date;
+  endAt: Date;
+  allDay: boolean;
+  title: string;
+  /** Colour classes (border, background). */
+  tone: string;
+  /** Shown struck through (closed task, done or skipped block, completed milestone). */
+  closed: boolean;
+  status?: BlockStatus;
+  recurring?: boolean;
+  /** Markers cannot be dragged; clicking opens what they point at. */
+  readOnly?: boolean;
+  /** A time shown before the title in a date row (a deadline's due time). */
+  timeHint?: string;
   phantom?: boolean;
 }
 
 export interface CalendarProps {
-  blocks: ShownBlock[];
+  blocks: CalendarItem[];
   conflicts: Set<string>;
   selectedId: string | null;
   draggingId: string | null;
@@ -39,23 +62,19 @@ export interface CalendarProps {
   onSelect: (id: string) => void;
 }
 
-const isClosed = (category: string) => ["completed", "cancelled", "failed"].includes(category);
-
-/** Colour by Eisenhower quadrant, so the planner reads like the matrix. */
-function tone(block: ShownBlock) {
-  const { isUrgent, isImportant } = block.task;
-  if (isImportant && isUrgent) return "border-danger/50 bg-danger/12 text-foreground";
-  if (isImportant) return "border-primary/50 bg-primary/12 text-foreground";
-  if (isUrgent) return "border-warning/60 bg-warning/15 text-foreground";
-  return "border-border bg-surface-muted text-foreground";
-}
+const testIds: Record<ItemKind, { grid: string; bar: string }> = {
+  block: { grid: "schedule-block", bar: "schedule-bar" },
+  event: { grid: "schedule-event", bar: "schedule-event-bar" },
+  deadline: { grid: "schedule-deadline", bar: "schedule-deadline" },
+  milestone: { grid: "schedule-milestone", bar: "schedule-milestone" },
+};
 
 function BlockBody({
   block,
   timeLabel,
   conflict,
 }: {
-  block: ShownBlock;
+  block: CalendarItem;
   timeLabel?: string;
   conflict: boolean;
 }) {
@@ -65,22 +84,48 @@ function BlockBody({
       <span
         className={cn(
           "flex min-w-0 items-center gap-1 truncate font-medium",
-          isClosed(block.task.statusCategory) && "text-muted-foreground line-through",
+          block.closed && "text-muted-foreground line-through",
         )}
       >
         {conflict ? (
           <AlertTriangle className="size-3 shrink-0 text-danger" aria-label={t("conflict")} />
         ) : null}
-        {block.task.recurrenceId ? (
+        {block.status === "done" ? (
+          <Check className="size-3 shrink-0 text-success" aria-label={t("status.done")} />
+        ) : null}
+        {block.status === "skipped" ? (
+          <SkipForward
+            className="size-3 shrink-0 text-muted-foreground"
+            aria-label={t("status.skipped")}
+          />
+        ) : null}
+        {block.kind === "event" ? (
+          <CalendarClock className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+        ) : null}
+        {block.kind === "milestone" ? <Flag className="size-3 shrink-0" aria-hidden /> : null}
+        {block.recurring ? (
           <Repeat className="size-3 shrink-0 text-muted-foreground" aria-hidden />
         ) : null}
-        <span className="truncate">{block.task.title}</span>
+        <span className="truncate">{block.title}</span>
       </span>
       {timeLabel ? (
         <span className="truncate text-[11px] text-muted-foreground">{timeLabel}</span>
       ) : null}
     </span>
   );
+}
+
+/** Pointer-down on an item: drag for blocks and events, a plain click for markers. */
+function pointerProps(
+  block: CalendarItem,
+  begin: CalendarProps["begin"],
+  onSelect: CalendarProps["onSelect"],
+) {
+  if (block.phantom) return {};
+  if (block.readOnly) return { onClick: () => onSelect(block.id) };
+  return {
+    onPointerDown: (event: ReactPointerEvent) => begin({ kind: "move", block, grab: null }, event),
+  };
 }
 
 /* --------------------------------------------------------------- time grid (day and week) */
@@ -213,13 +258,12 @@ function DayColumn({
             key={`${block.id}-${date}`}
             role="button"
             tabIndex={block.phantom ? -1 : 0}
-            aria-label={t("block.label", { title: block.task.title, time: timeLabel })}
+            aria-label={t(`label.${block.kind}`, { title: block.title, time: timeLabel })}
             aria-pressed={selectedId === block.id}
-            data-testid={block.phantom ? "schedule-phantom" : "schedule-block"}
+            data-testid={block.phantom ? "schedule-phantom" : testIds[block.kind].grid}
             data-block-id={block.id}
-            onPointerDown={(event) =>
-              !block.phantom && begin({ kind: "move", block, grab: null }, event)
-            }
+            data-status={block.status}
+            {...pointerProps(block, begin, onSelect)}
             onKeyDown={(event) => {
               if ((event.key === "Enter" || event.key === " ") && !block.phantom) {
                 event.preventDefault();
@@ -228,7 +272,9 @@ function DayColumn({
             }}
             className={cn(
               "absolute touch-none overflow-hidden rounded-md border px-1.5 py-0.5 text-xs shadow-xs select-none",
-              tone(block),
+              block.tone,
+              block.status === "skipped" && "border-dashed opacity-60",
+              block.status === "done" && "opacity-70",
               block.phantom && "pointer-events-none border-dashed opacity-70",
               draggingId === block.id && "z-20 opacity-85 shadow-md",
               conflict && "ring-2 ring-danger/70",
@@ -242,7 +288,7 @@ function DayColumn({
               width: `calc(${100 / columns}% - 4px)`,
             }}
           >
-            {startsHere && !block.phantom ? (
+            {startsHere && !block.phantom && !block.readOnly ? (
               <span
                 aria-label={t("block.resizeStart")}
                 data-testid="schedule-resize-start"
@@ -255,7 +301,7 @@ function DayColumn({
               conflict={conflict}
               timeLabel={height >= 34 ? timeLabel : undefined}
             />
-            {endsHere && !block.phantom ? (
+            {endsHere && !block.phantom && !block.readOnly ? (
               <span
                 aria-label={t("block.resizeEnd")}
                 data-testid="schedule-resize-end"
@@ -287,7 +333,7 @@ function DateRow({
   onSelect,
 }: CalendarProps & {
   days: string[];
-  items: ShownBlock[];
+  items: CalendarItem[];
   lanes: number;
   minLanes?: number;
   topOffset?: number;
@@ -322,24 +368,23 @@ function DateRow({
       </div>
       {shown.map(({ item: block, start, end, lane, clippedStart, clippedEnd }) => {
         const conflict = conflicts.has(block.id);
-        const timeLabel = block.allDay ? undefined : clock.time(block.startAt);
+        const timeLabel = block.timeHint ?? (block.allDay ? undefined : clock.time(block.startAt));
         return (
           <div
             key={`${block.id}-${days[0]}`}
             role="button"
             tabIndex={block.phantom ? -1 : 0}
-            aria-label={t("block.label", {
-              title: block.task.title,
+            aria-label={t(`label.${block.kind}`, {
+              title: block.title,
               time: block.allDay
-                ? t("allDay")
+                ? (block.timeHint ?? t("allDay"))
                 : `${clock.time(block.startAt)}–${clock.time(block.endAt)}`,
             })}
             aria-pressed={selectedId === block.id}
-            data-testid={block.phantom ? "schedule-phantom" : "schedule-bar"}
+            data-testid={block.phantom ? "schedule-phantom" : testIds[block.kind].bar}
             data-block-id={block.id}
-            onPointerDown={(event) =>
-              !block.phantom && begin({ kind: "move", block, grab: null }, event)
-            }
+            data-status={block.status}
+            {...pointerProps(block, begin, onSelect)}
             onKeyDown={(event) => {
               if ((event.key === "Enter" || event.key === " ") && !block.phantom) {
                 event.preventDefault();
@@ -348,14 +393,16 @@ function DateRow({
             }}
             className={cn(
               "absolute flex touch-none items-center gap-1 overflow-hidden border px-1.5 text-[11px] select-none",
-              tone(block),
+              block.tone,
+              block.status === "skipped" && "border-dashed opacity-60",
+              block.status === "done" && "opacity-70",
               clippedStart ? "rounded-l-none border-l-0" : "rounded-l-md",
               clippedEnd ? "rounded-r-none border-r-0" : "rounded-r-md",
               block.phantom && "pointer-events-none border-dashed opacity-70",
               draggingId === block.id && "z-20 opacity-85 shadow-md",
               conflict && "ring-2 ring-danger/70",
               selectedId === block.id && "ring-2 ring-ring",
-              "cursor-grab active:cursor-grabbing",
+              block.readOnly ? "cursor-pointer" : "cursor-grab active:cursor-grabbing",
             )}
             style={{
               top: topOffset + lane * LANE_PX + 2,
@@ -368,7 +415,7 @@ function DateRow({
               <span className="shrink-0 text-muted-foreground tabular-nums">{timeLabel}</span>
             ) : null}
             <BlockBody block={block} conflict={conflict} />
-            {!clippedEnd && !block.phantom ? (
+            {!clippedEnd && !block.phantom && !block.readOnly ? (
               <span
                 aria-label={t("block.resizeDays")}
                 data-testid="schedule-resize-days"
@@ -398,7 +445,7 @@ function DateRow({
   );
 }
 
-function spanOf(block: ShownBlock, clock: Clock) {
+function spanOf(block: CalendarItem, clock: Clock) {
   return clock.span(block);
 }
 

@@ -34,3 +34,4 @@ changes; never rewrite history — supersede instead.
 | [0028](./0028-v2-planner.md)                           | V2: recurring series rework, Schedule Planner, investments, dashboard order                         | Accepted                                  |
 | [0029](./0029-v3-projects-and-investments.md)          | V3: project-centric views, navigation layout, investment accounts                                   | Accepted (matrix view superseded by 0030) |
 | [0030](./0030-v4-view-tweaks-and-fx.md)                | V4: matrix subtasks folded, project filter, Gantt overdue marks, 钞汇 trades                        | Accepted                                  |
+| [0031](./0031-p2-calendar.md)                          | P2: block status and tray, internal events, deadline / milestone markers, layers, today's agenda    | Accepted                                  |

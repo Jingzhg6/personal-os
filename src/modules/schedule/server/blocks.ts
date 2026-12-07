@@ -1,11 +1,17 @@
-import { and, asc, eq, gt, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte } from "drizzle-orm";
 
 import { taskStatuses, tasks } from "@/modules/tasks/db";
 import type { DbExecutor } from "@/shared/db/types";
 import { DomainError } from "@/shared/lib/errors";
 
 import { scheduleBlocks } from "../db";
-import type { CreateBlockInput, ScheduleBlock, UpdateBlockInput } from "../domain";
+import {
+  PENDING_DAYS,
+  type BlockStatus,
+  type CreateBlockInput,
+  type ScheduleBlock,
+  type UpdateBlockInput,
+} from "../domain";
 
 /*
  * Schedule blocks (V2). Every query is scoped to the user; a block can only point at the user's own
@@ -19,6 +25,7 @@ const selection = {
   startAt: scheduleBlocks.startAt,
   endAt: scheduleBlocks.endAt,
   allDay: scheduleBlocks.allDay,
+  status: scheduleBlocks.status,
   title: tasks.title,
   statusCategory: taskStatuses.category,
   priority: tasks.priority,
@@ -37,6 +44,7 @@ function toBlock(row: Row): ScheduleBlock {
     startAt: Date;
     endAt: Date;
     allDay: boolean;
+    status: string;
     title: string;
     statusCategory: string;
     priority: number;
@@ -51,6 +59,7 @@ function toBlock(row: Row): ScheduleBlock {
     startAt: r.startAt,
     endAt: r.endAt,
     allDay: r.allDay,
+    status: r.status as BlockStatus,
     task: {
       title: r.title,
       statusCategory: r.statusCategory,
@@ -154,4 +163,45 @@ export async function deleteBlock(db: DbExecutor, userId: string, id: string): P
     .where(and(eq(scheduleBlocks.id, id), eq(scheduleBlocks.userId, userId)))
     .returning({ id: scheduleBlocks.id });
   if (deleted.length === 0) throw new DomainError("not_found", "schedule.not_found");
+}
+
+/** Marks a block done, skipped or planned again. The task itself is never changed. */
+export async function setBlockStatus(
+  db: DbExecutor,
+  userId: string,
+  input: { id: string; status: BlockStatus },
+): Promise<ScheduleBlock> {
+  const updated = await db
+    .update(scheduleBlocks)
+    .set({ status: input.status, updatedAt: new Date() })
+    .where(and(eq(scheduleBlocks.id, input.id), eq(scheduleBlocks.userId, userId)))
+    .returning({ id: scheduleBlocks.id });
+  if (updated.length === 0) throw new DomainError("not_found", "schedule.not_found");
+  return getBlock(db, userId, input.id);
+}
+
+/**
+ * Planned blocks of open tasks that ended before `now` within the last PENDING_DAYS days: the
+ * 「待处理」 tray, newest first. Blocks of closed tasks are left alone.
+ */
+export async function listPendingBlocks(
+  db: DbExecutor,
+  userId: string,
+  now: Date = new Date(),
+): Promise<ScheduleBlock[]> {
+  const since = new Date(now.getTime() - PENDING_DAYS * 86_400_000);
+  const rows = await query(db, userId)
+    .where(
+      and(
+        eq(scheduleBlocks.userId, userId),
+        isNull(tasks.deletedAt),
+        eq(scheduleBlocks.status, "planned"),
+        lte(scheduleBlocks.endAt, now),
+        gt(scheduleBlocks.endAt, since),
+        inArray(taskStatuses.category, ["backlog", "unstarted", "started"]),
+      ),
+    )
+    .orderBy(desc(scheduleBlocks.endAt), asc(scheduleBlocks.id))
+    .limit(50);
+  return rows.map(toBlock);
 }

@@ -13,6 +13,8 @@ export interface UserSettings {
   dashboardPanels: string[] | null;
   /** Sidebar group and page order; null = the default navigation. */
   navLayout: NavLayout | null;
+  /** Calendar layers shown in the planner (P2); null = all of them. */
+  calendarLayers: string[] | null;
 }
 
 export interface NavLayout {
@@ -26,6 +28,7 @@ export const defaultUserSettings: UserSettings = {
   weekStartsOn: 1,
   dashboardPanels: null,
   navLayout: null,
+  calendarLayers: null,
 };
 
 export function isValidTimeZone(value: string): boolean {
@@ -52,6 +55,10 @@ export const updateUserSettingsInput = z
         sections: z.array(navId).max(20),
         items: z.record(navId, z.array(navId).max(60)),
       })
+      .nullable(),
+    calendarLayers: z
+      .array(z.string().regex(/^[a-zA-Z]{1,40}$/))
+      .max(10)
       .nullable(),
   })
   .partial()

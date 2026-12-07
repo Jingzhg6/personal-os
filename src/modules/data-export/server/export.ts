@@ -39,7 +39,7 @@ import {
 } from "@/modules/finance/db";
 import { milestones, projects } from "@/modules/projects/db";
 import { levelRewards, rewardLedger, rewards } from "@/modules/rewards/db";
-import { scheduleBlocks } from "@/modules/schedule/db";
+import { calendarEvents, scheduleBlocks } from "@/modules/schedule/db";
 import { userSettings } from "@/modules/settings/db";
 import {
   taskDependencies,
@@ -232,6 +232,7 @@ async function collect(db: DbExecutor, id: string) {
     },
     schedule: {
       blocks: await owned(scheduleBlocks, [scheduleBlocks.startAt, scheduleBlocks.id]),
+      events: await owned(calendarEvents, [calendarEvents.startAt, calendarEvents.id]),
     },
     automation: {
       rules: await owned(automationRules, [automationRules.createdAt, automationRules.id]),

@@ -9,7 +9,13 @@ import { useTRPC } from "@/shared/trpc/react";
 import { useToast } from "@/shared/ui/toast";
 import { useErrorMessage } from "@/shared/ui/use-error-message";
 
-import { shiftDate, type ScheduleBlock } from "../domain";
+import {
+  calendarLayers,
+  shownLayers,
+  shiftDate,
+  type CalendarLayer,
+  type ScheduleBlock,
+} from "../domain";
 
 /** Local-time helpers in the user's time zone (from settings, via next-intl). */
 export function useZonedClock() {
@@ -60,7 +66,11 @@ export function useScheduleBlocks(range: { from: Date; to: Date }) {
   const query = useQuery({ ...listOptions, placeholderData: (previous) => previous });
 
   const refresh = useCallback(
-    () => queryClient.invalidateQueries(trpc.schedule.list.pathFilter()),
+    () =>
+      Promise.all([
+        queryClient.invalidateQueries(trpc.schedule.list.pathFilter()),
+        queryClient.invalidateQueries(trpc.schedule.pending.pathFilter()),
+      ]),
     [queryClient, trpc],
   );
   const onError = (error: unknown) => {
@@ -89,6 +99,17 @@ export function useScheduleBlocks(range: { from: Date; to: Date }) {
       onSettled: refresh,
     }),
   );
+  const setStatus = useMutation(
+    trpc.schedule.setStatus.mutationOptions({
+      onMutate: async (input) => {
+        queryClient.setQueryData(listOptions.queryKey, (old) =>
+          old?.map((b) => (b.id === input.id ? { ...b, status: input.status } : b)),
+        );
+      },
+      onError,
+      onSettled: refresh,
+    }),
+  );
   const remove = useMutation(
     trpc.schedule.delete.mutationOptions({
       onMutate: async ({ id }) => {
@@ -99,5 +120,104 @@ export function useScheduleBlocks(range: { from: Date; to: Date }) {
     }),
   );
 
-  return { blocks: query.data ?? [], isPending: query.isPending, create, update, remove, refresh };
+  return {
+    blocks: query.data ?? [],
+    isPending: query.isPending,
+    create,
+    update,
+    setStatus,
+    remove,
+    refresh,
+  };
+}
+
+/** Internal calendar events of [from, to) and their mutations (P2); moves apply at once. */
+export function useCalendarEvents(range: { from: Date; to: Date }) {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const errorMessage = useErrorMessage();
+  const listOptions = trpc.schedule.events.list.queryOptions(range);
+  const query = useQuery({ ...listOptions, placeholderData: (previous) => previous });
+  const refresh = () => queryClient.invalidateQueries(trpc.schedule.events.list.pathFilter());
+  const onError = (error: unknown) => toast.show(errorMessage(error), "error");
+
+  const create = useMutation(
+    trpc.schedule.events.create.mutationOptions({ onError, onSettled: refresh }),
+  );
+  const update = useMutation(
+    trpc.schedule.events.update.mutationOptions({
+      onMutate: async (input) => {
+        await queryClient.cancelQueries(trpc.schedule.events.list.pathFilter());
+        queryClient.setQueryData(listOptions.queryKey, (old) =>
+          old?.map((e) =>
+            e.id === input.id
+              ? {
+                  ...e,
+                  title: input.title,
+                  startAt: input.startAt as Date,
+                  endAt: input.endAt as Date,
+                  allDay: input.allDay ?? false,
+                }
+              : e,
+          ),
+        );
+      },
+      onError,
+      onSettled: refresh,
+    }),
+  );
+  const remove = useMutation(
+    trpc.schedule.events.delete.mutationOptions({
+      onMutate: async ({ id }) => {
+        queryClient.setQueryData(listOptions.queryKey, (old) => old?.filter((e) => e.id !== id));
+      },
+      onError,
+      onSettled: refresh,
+    }),
+  );
+  return { events: query.data ?? [], create, update, remove };
+}
+
+/** Deadlines and milestones of [from, to] (read-only). */
+export function useCalendarMarkers(range: { from: string; to: string }, enabled = true) {
+  const trpc = useTRPC();
+  return useQuery({
+    ...trpc.schedule.markers.queryOptions(range),
+    enabled,
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** Planned blocks that already ended (the 「待处理」 tray). */
+export function usePendingBlocks() {
+  const trpc = useTRPC();
+  return useQuery(trpc.schedule.pending.queryOptions());
+}
+
+/** The layers shown in the planner, saved in the user's settings. */
+export function useCalendarLayers() {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const errorMessage = useErrorMessage();
+  const { data: settings } = useQuery(trpc.settings.get.queryOptions());
+  const shown = shownLayers(settings?.calendarLayers);
+  const save = useMutation(
+    trpc.settings.update.mutationOptions({
+      onSuccess: (updated) => queryClient.setQueryData(trpc.settings.get.queryKey(), updated),
+      onError: (error) => toast.show(errorMessage(error), "error"),
+    }),
+  );
+  const toggle = (layer: CalendarLayer) => {
+    const next = new Set(shown);
+    if (next.has(layer)) next.delete(layer);
+    else next.add(layer);
+    const list = calendarLayers.filter((l) => next.has(l));
+    queryClient.setQueryData(trpc.settings.get.queryKey(), (old) =>
+      old ? { ...old, calendarLayers: list } : old,
+    );
+    save.mutate({ calendarLayers: list.length === calendarLayers.length ? null : list });
+  };
+  return { shown, toggle };
 }

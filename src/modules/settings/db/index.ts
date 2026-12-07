@@ -13,6 +13,8 @@ export const userSettings = pgTable("user_settings", {
   weekStartsOn: smallint("week_starts_on").notNull().default(1),
   /** Dashboard panel ids in the user's order (V2); null = the default order. */
   dashboardPanels: text("dashboard_panels").array(),
+  /** P2: calendar layers shown in the planner; null = all. */
+  calendarLayers: text("calendar_layers").array(),
   /** Sidebar order: { sections: [...], items: { section: [...] } }; null = default (V3). */
   navLayout: jsonb("nav_layout").$type<{ sections: string[]; items: Record<string, string[]> }>(),
   ...timestamps(),

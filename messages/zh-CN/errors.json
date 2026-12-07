@@ -145,6 +145,7 @@
     "user_not_found": "账户不存在，请重新登录。"
   },
   "schedule": {
-    "not_found": "这条日程安排不存在或已被删除。"
+    "not_found": "这条日程安排不存在或已被删除。",
+    "event_not_found": "这个日程不存在。"
   }
 }

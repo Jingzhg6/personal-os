@@ -36,6 +36,7 @@ describe("settings repository", () => {
       weekStartsOn: 0,
       dashboardPanels: null,
       navLayout: null,
+      calendarLayers: null,
     });
   });
 

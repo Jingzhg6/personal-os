@@ -32,6 +32,7 @@ import { useErrorMessage } from "@/shared/ui/use-error-message";
 export const DASHBOARD_PANELS = [
   "character",
   "xp",
+  "today",
   "growth",
   "focus",
   "levelReward",
